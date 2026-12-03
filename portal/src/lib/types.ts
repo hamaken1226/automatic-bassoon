@@ -182,12 +182,17 @@ export type BalanceCheck = Row & { checked_on: string; balance_check_items: Bala
 
 export type NazoTag = Row & { name: string };
 
+export type NazoSource = Row & { name: string };
+
 export type NazoIdea = Row & {
   title: string;
   body: string;
   answer: string | null;
   explanation: string | null;
+  /** 写真（Storage の nazo-images に置いたファイルのパス） */
+  image_path: string | null;
   nazo_idea_tags: { tag_id: string }[];
+  nazo_idea_sources: { source_id: string }[];
 };
 
 export type NazoResult = "success" | "failure";

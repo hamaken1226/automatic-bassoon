@@ -27,6 +27,7 @@
 2. **SQL Editor** で、[`supabase/migrations/`](./supabase/migrations/) のSQLを番号順に1つずつ貼り付けて実行する
    - `0001_init.sql`: 全テーブルとRow Level Security
    - `0002_money.sql`: お金の機能の追加（貸しの回収、クレカの照合日など）
+   - `0003_nazo_images_sources.sql`: 謎解きメモの写真と出典元（写真の置き場所 Storage の `nazo-images` も作られる）
 
    あとからSQLファイルが増えたときは、新しいものだけを実行する（実行済みのものをもう一度実行するとエラーになるが、データは壊れない）
 3. 接続情報を控える
