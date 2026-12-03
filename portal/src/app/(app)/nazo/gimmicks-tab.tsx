@@ -1,25 +1,39 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import { Plus, Ticket } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Modal } from "@/components/ui/modal";
 import { dangerButton, inputClass, labelClass, primaryButton, secondaryButton } from "@/components/ui/styles";
 import { getSupabase } from "@/lib/supabase/client";
-import type { NazoGimmick } from "@/lib/types";
+import { STEP_KIND_LABEL } from "@/lib/nazo-steps";
+import type { NazoGimmick, NazoStepKind } from "@/lib/types";
 import { ErrorNote, Linkified, matches, SearchBox } from "./shared";
 
-/** ギミックアイデア: タイトルとメモだけ */
+type Usage = {
+  nazo_steps: {
+    title: string;
+    kind: NazoStepKind;
+    nazo_performances: { id: string; title: string; attended_on: string | null } | null;
+  } | null;
+};
+type GimmickRow = NazoGimmick & { nazo_step_gimmicks: Usage[] };
+
+/** ギミックアイデア: タイトルとメモ。公演のステップで使われていれば、その公演も表示する */
 export function GimmicksTab() {
   const sb = getSupabase();
-  const [items, setItems] = useState<NazoGimmick[] | null>(null);
+  const [items, setItems] = useState<GimmickRow[] | null>(null);
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState<NazoGimmick | "new" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = async () => {
-    const { data, error } = await sb.from("nazo_gimmicks").select("*").order("created_at", { ascending: false });
+    const { data, error } = await sb
+      .from("nazo_gimmicks")
+      .select("*, nazo_step_gimmicks(nazo_steps(title, kind, nazo_performances(id, title, attended_on)))")
+      .order("created_at", { ascending: false });
     if (error) setError(error.message);
-    else setItems(data as NazoGimmick[]);
+    else setItems(data as GimmickRow[]);
   };
   useEffect(() => {
     Promise.resolve().then(load);
@@ -47,19 +61,40 @@ export function GimmicksTab() {
           {items.length === 0 ? "ギミックのアイデアはまだありません" : "一致するアイデアはありません"}
         </p>
       ) : (
-        <ul className="grid gap-3 md:grid-cols-2">
-          {visible.map((g) => (
-            <li key={g.id}>
-              <button type="button" onClick={() => setEditing(g)} className="block h-full w-full rounded-xl border border-border bg-card p-3 text-left hover:border-accent">
-                <h3 className="break-words font-semibold">{g.title}</h3>
-                {g.memo && (
-                  <p className="mt-1 whitespace-pre-wrap break-words text-sm">
-                    <Linkified text={g.memo} />
-                  </p>
+        <ul className="grid items-start gap-3 md:grid-cols-2">
+          {visible.map((g) => {
+            const usages = g.nazo_step_gimmicks
+              .map((u) => u.nazo_steps)
+              .filter((s): s is NonNullable<Usage["nazo_steps"]> => !!s?.nazo_performances);
+            return (
+              <li key={g.id} className="flex flex-col rounded-xl border border-border bg-card">
+                <button type="button" onClick={() => setEditing(g)} className="block w-full flex-1 p-3 text-left hover:text-accent">
+                  <h3 className="break-words font-semibold">{g.title}</h3>
+                  {g.memo && (
+                    <p className="mt-1 whitespace-pre-wrap break-words text-sm text-foreground">
+                      <Linkified text={g.memo} />
+                    </p>
+                  )}
+                </button>
+                {usages.length > 0 && (
+                  <div className="border-t border-border px-3 py-2 text-sm">
+                    <p className="mb-1 text-xs font-semibold text-muted">使われた公演</p>
+                    <ul className="space-y-0.5">
+                      {usages.map((u, i) => (
+                        <li key={i}>
+                          <Link href={`/nazo/shows/${u.nazo_performances!.id}`} className="inline-flex items-center gap-1 text-accent underline">
+                            <Ticket className="size-3.5 shrink-0" aria-hidden />
+                            {u.nazo_performances!.title}
+                          </Link>
+                          <span className="ml-1.5 text-xs text-muted">{u.title || STEP_KIND_LABEL[u.kind]}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 )}
-              </button>
-            </li>
-          ))}
+              </li>
+            );
+          })}
         </ul>
       )}
       {editing && (
@@ -90,7 +125,7 @@ function GimmickEditor({ item, onClose, onSaved }: { item: NazoGimmick | null; o
     onSaved();
   };
   const remove = async () => {
-    if (!item || !window.confirm(`「${item.title}」を削除しますか？`)) return;
+    if (!item || !window.confirm(`「${item.title}」を削除しますか？\n公演のステップに付けていた場合は、そこからも外れます。`)) return;
     const { error } = await sb.from("nazo_gimmicks").delete().eq("id", item.id);
     if (error) return setError(error.message);
     onSaved();
