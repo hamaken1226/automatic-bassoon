@@ -1,6 +1,7 @@
 "use client";
 
 import { ExternalLink, Plus, Star, Trash2 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Modal } from "@/components/ui/modal";
 import { dangerButton, iconButton, inputClass, labelClass, primaryButton, secondaryButton } from "@/components/ui/styles";
@@ -16,9 +17,9 @@ export const FORMAT_LABEL: Record<NazoFormat, string> = {
   online: "オンライン",
   other: "その他",
 };
-const RESULT_LABEL: Record<NazoResult, string> = { success: "成功", failure: "失敗" };
+export const RESULT_LABEL: Record<NazoResult, string> = { success: "成功", failure: "失敗" };
 
-function Stars({ rating }: { rating: number }) {
+export function Stars({ rating }: { rating: number }) {
   return (
     <span className="inline-flex items-center" aria-label={`評価 ${rating}`}>
       {[1, 2, 3, 4, 5].map((n) => (
@@ -29,21 +30,24 @@ function Stars({ rating }: { rating: number }) {
 }
 
 /** 公演の経験履歴（参加日順） */
+type PerformanceRow = NazoPerformance & { nazo_steps: { count: number }[]; nazo_foreshadows: { count: number }[] };
+
 export function PerformancesTab() {
   const sb = getSupabase();
-  const [items, setItems] = useState<NazoPerformance[] | null>(null);
+  const router = useRouter();
+  const [items, setItems] = useState<PerformanceRow[] | null>(null);
   const [search, setSearch] = useState("");
-  const [editing, setEditing] = useState<NazoPerformance | "new" | null>(null);
+  const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const load = async () => {
     const { data, error } = await sb
       .from("nazo_performances")
-      .select("*")
+      .select("*, nazo_steps(count), nazo_foreshadows(count)")
       .order("attended_on", { ascending: false, nullsFirst: false })
       .order("created_at", { ascending: false });
     if (error) setError(error.message);
-    else setItems(data as NazoPerformance[]);
+    else setItems(data as PerformanceRow[]);
   };
   useEffect(() => {
     Promise.resolve().then(load);
@@ -60,7 +64,7 @@ export function PerformancesTab() {
         <div className="flex-1">
           <SearchBox value={search} onChange={setSearch} placeholder="公演名・団体・感想・一緒に行った人で検索" />
         </div>
-        <button type="button" onClick={() => setEditing("new")} className={`${primaryButton} inline-flex shrink-0 items-center gap-1`}>
+        <button type="button" onClick={() => setAdding(true)} className={`${primaryButton} inline-flex shrink-0 items-center gap-1`}>
           <Plus className="size-4" aria-hidden />
           追加
         </button>
@@ -75,7 +79,7 @@ export function PerformancesTab() {
         <ul className="space-y-3">
           {visible.map((p) => (
             <li key={p.id} className="rounded-xl border border-border bg-card">
-              <button type="button" onClick={() => setEditing(p)} className="block w-full p-3 text-left">
+              <button type="button" onClick={() => router.push(`/nazo/shows/${p.id}`)} className="block w-full p-3 text-left">
                 <span className="flex flex-wrap items-baseline justify-between gap-x-3">
                   <span className="font-semibold">{p.title}</span>
                   <span className="text-sm text-muted">{p.attended_on ? formatDateShort(p.attended_on, today) : "参加日未設定"}</span>
@@ -88,6 +92,11 @@ export function PerformancesTab() {
                   {p.companions && <span>with {p.companions}</span>}
                 </span>
                 {p.review && <span className="mt-2 line-clamp-4 block whitespace-pre-wrap break-words text-sm">{p.review}</span>}
+                {(p.nazo_steps[0]?.count > 0 || p.nazo_foreshadows[0]?.count > 0) && (
+                  <span className="mt-2 block text-xs text-muted">
+                    ステップ {p.nazo_steps[0]?.count ?? 0}・伏線 {p.nazo_foreshadows[0]?.count ?? 0}
+                  </span>
+                )}
               </button>
               {p.links.length > 0 && (
                 <div className="flex flex-wrap gap-x-3 gap-y-1 border-t border-border px-3 py-2 text-sm">
@@ -103,13 +112,14 @@ export function PerformancesTab() {
           ))}
         </ul>
       )}
-      {editing && (
+      {adding && (
         <PerformanceEditor
-          item={editing === "new" ? null : editing}
-          onClose={() => setEditing(null)}
-          onSaved={async () => {
-            setEditing(null);
-            await load();
+          item={null}
+          onClose={() => setAdding(false)}
+          onSaved={(id) => {
+            setAdding(false);
+            // 作ったら詳細ページでステップや伏線を書けるようにする
+            router.push(`/nazo/shows/${id}`);
           }}
         />
       )}
@@ -117,7 +127,17 @@ export function PerformancesTab() {
   );
 }
 
-function PerformanceEditor({ item, onClose, onSaved }: { item: NazoPerformance | null; onClose: () => void; onSaved: () => void }) {
+export function PerformanceEditor({
+  item,
+  onClose,
+  onSaved,
+  onDeleted,
+}: {
+  item: NazoPerformance | null;
+  onClose: () => void;
+  onSaved: (id: string) => void;
+  onDeleted?: () => void;
+}) {
   const sb = getSupabase();
   const [title, setTitle] = useState(item?.title ?? "");
   const [organizer, setOrganizer] = useState(item?.organizer ?? "");
@@ -145,15 +165,20 @@ function PerformanceEditor({ item, onClose, onSaved }: { item: NazoPerformance |
       format: format || null,
       companions: companions.trim() || null,
     };
-    const { error } = item ? await sb.from("nazo_performances").update(values).eq("id", item.id) : await sb.from("nazo_performances").insert(values);
+    if (item) {
+      const { error } = await sb.from("nazo_performances").update(values).eq("id", item.id);
+      if (error) return setError(error.message);
+      return onSaved(item.id);
+    }
+    const { data, error } = await sb.from("nazo_performances").insert(values).select("id").single();
     if (error) return setError(error.message);
-    onSaved();
+    onSaved((data as { id: string }).id);
   };
   const remove = async () => {
-    if (!item || !window.confirm(`「${item.title}」の記録を削除しますか？`)) return;
+    if (!item || !window.confirm(`「${item.title}」の記録を削除しますか？\nステップと伏線も削除されます。`)) return;
     const { error } = await sb.from("nazo_performances").delete().eq("id", item.id);
     if (error) return setError(error.message);
-    onSaved();
+    onDeleted?.();
   };
 
   const choice = <T extends string>(value: T | "", set: (v: T | "") => void, options: Record<T, string>, label: string) => (

@@ -252,3 +252,23 @@ export type IeltsRecord = Row & {
   import_filename: string | null;
   attendance_record_id: string | null;
 };
+
+export type NazoStepKind = "intro" | "small" | "middle" | "big" | "ending" | "other";
+
+export type NazoStep = Row & {
+  performance_id: string;
+  sort_order: number;
+  kind: NazoStepKind;
+  title: string;
+  memo: string;
+  answer: string | null;
+  nazo_step_gimmicks: { gimmick_id: string }[];
+};
+
+export type NazoForeshadow = Row & {
+  performance_id: string;
+  sort_order: number;
+  title: string;
+  memo: string;
+  nazo_foreshadow_steps: { step_id: string; role: "plant" | "payoff" }[];
+};
