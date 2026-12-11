@@ -15,6 +15,7 @@
 | 3 | 勤怠・勉強・練習スケジュール | 実装済み |
 | 4 | お金 | 実装済み |
 | 5 | 謎解きメモ・IELTS・ホームの仕上げ | 実装済み |
+| 追加 | Versant（Speaking & Listening）の模擬テスト | 実装済み |
 
 ## セットアップ
 
@@ -29,6 +30,7 @@
    - `0002_money.sql`: お金の機能の追加（貸しの回収、クレカの照合日など）
    - `0003_nazo_images_sources.sql`: 謎解きメモの写真と出典元（写真の置き場所 Storage の `nazo-images` も作られる）
    - `0004_nazo_steps.sql`: 公演の流れ（ステップ）・使われたギミック・伏線
+   - `0005_versant.sql`: Versant の模擬テストと結果の履歴
 
    あとからSQLファイルが増えたときは、新しいものだけを実行する（実行済みのものをもう一度実行するとエラーになるが、データは壊れない）
 3. 接続情報を控える
@@ -46,6 +48,7 @@
    | `NEXT_PUBLIC_SUPABASE_URL` | SupabaseのProject URL |
    | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | SupabaseのPublishable key（またはanon publicキー） |
    | `ALLOWED_EMAIL` | ログインを許可する自分のメールアドレス。これ以外はアプリ側で弾く |
+   | `OPENAI_API_KEY` | OpenAIのAPIキー（Versantの模擬テストの問題作成・読み上げ・文字起こし・採点に使う。サーバー側だけで使う） |
    | `GOOGLE_CALENDAR_ICAL_URL` | Googleカレンダーの「iCal形式の非公開URL」。複数なら改行かカンマで区切る（下の「Googleカレンダーの連携」参照） |
 
 4. デプロイする。完了すると公開先のURL（`https://プロジェクト名.vercel.app`）が発行される。
@@ -128,3 +131,9 @@ npm test
 ```bash
 npm run build
 ```
+
+## Versant の模擬テスト
+
+- 問題は毎回 OpenAI で作り、読み上げ（TTS）・文字起こし・採点も OpenAI を使う。録音は保存せず、文字起こしと採点結果だけを保存する
+- 使うモデルは環境変数で変えられる（省略時の値）: `OPENAI_TEXT_MODEL`（gpt-4o-mini）、`OPENAI_TTS_MODEL`（tts-1）、`OPENAI_TRANSCRIBE_MODEL`（whisper-1）
+- スコア（GSE 10〜90）は公式の採点方式ではなく、パートごとの正答率と話す速さ・間・反応の早さから計算した目安

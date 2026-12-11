@@ -38,7 +38,7 @@ export const NAV_ITEMS: NavItem[] = [
     ],
   },
   { href: "/nazo", label: "謎解きメモ", icon: Puzzle },
-  { href: "/ielts", label: "IELTS", icon: Languages },
+  { href: "/versant", label: "Versant", icon: Languages },
   { href: "/settings", label: "設定", icon: Settings },
 ];
 

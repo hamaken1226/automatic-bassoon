@@ -1,6 +1,7 @@
 "use client";
 
-import { Check, Copy, Plus } from "lucide-react";
+import { Check, ChevronLeft, Copy, Plus } from "lucide-react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { LineChart } from "@/components/line-chart";
@@ -98,7 +99,11 @@ export function IeltsApp() {
 
   return (
     <>
-      <PageHeader title="IELTS" description="General Training" />
+      <Link href="/versant" className="mb-2 inline-flex items-center gap-1 text-sm text-accent">
+        <ChevronLeft className="size-4" aria-hidden />
+        Versant
+      </Link>
+      <PageHeader title="IELTS（以前の記録）" description="General Training" />
       <ErrorNote error={store.error} />
 
       <div role="tablist" aria-label="IELTSの表示" className="-mx-4 mb-4 overflow-x-auto px-4 md:mx-0 md:px-0">
