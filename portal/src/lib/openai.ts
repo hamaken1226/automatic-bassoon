@@ -19,7 +19,8 @@ export class OpenAIError extends Error {
 }
 
 function apiKey(): string {
-  const key = process.env.OPENAI_API_KEY;
+  // 貼り付けで入りがちな前後の空白・改行・引用符を取り除く
+  const key = (process.env.OPENAI_API_KEY ?? "").trim().replace(/^["']+|["']+$/g, "").trim();
   if (!key) throw new OpenAIError("OPENAI_API_KEY が設定されていません", 503);
   return key;
 }
@@ -37,6 +38,12 @@ async function call(path: string, init: RequestInit): Promise<Response> {
       message = (JSON.parse(body) as { error?: { message?: string } }).error?.message ?? message;
     } catch {
       // JSONでなければそのまま
+    }
+    if (res.status === 401) {
+      throw new OpenAIError(
+        "OpenAIのAPIキーが正しくありません。Vercelの OPENAI_API_KEY に、OpenAIの管理画面で作ったキー（sk- で始まる）を全部貼り付けて、デプロイし直してください。",
+        502,
+      );
     }
     throw new OpenAIError(`OpenAI API エラー（${res.status}）: ${message}`, res.status === 429 ? 429 : 502);
   }
