@@ -6,7 +6,8 @@ export const LINK_TARGETS: { key: string; label: string; href: string }[] = [
   { key: "money", label: "お金", href: "/money" },
   { key: "attendance", label: "勤怠", href: "/attendance" },
   { key: "study", label: "勉強・練習", href: "/study" },
-  { key: "ielts", label: "IELTS", href: "/ielts" },
+  { key: "versant", label: "Versant", href: "/versant" },
+  { key: "ielts", label: "IELTS（以前の記録）", href: "/ielts" },
   { key: "notes", label: "メモ", href: "/notes" },
   { key: "nazo", label: "謎解きメモ", href: "/nazo" },
 ];

@@ -5,29 +5,26 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { dayOf, durationMinutes, minutesByDay, streak } from "@/lib/attendance";
 import { addDays, formatDateLong, formatDateShort, formatMinutes } from "@/lib/date";
-import { formatBand, overallBand, SKILL_LABEL, SKILLS } from "@/lib/ielts";
 import { monthTotals } from "@/lib/money";
 import { isActiveOn, PLAN_STATUS_LABEL, planStatus, targetPage } from "@/lib/plans";
 import { fetchAll, nextBandPractice } from "@/lib/study";
 import { completeTask, TASK_SELECT } from "@/lib/tasks";
 import type { AttendanceRecord, TaskWithDetails } from "@/lib/types";
-import { useIelts } from "@/lib/use-ielts";
 import { useMoney } from "@/lib/use-money";
 import { useStudy } from "@/lib/use-study";
 import { useToday } from "@/lib/use-today";
 import { TimerCard } from "../attendance/timer-card";
-import { latestBySkill } from "../ielts/ielts-app";
 import { cardPeriodInfos, nextPayment, PERIOD_STATUS_LABEL } from "../money/card-status";
 import { Yen } from "../money/money-shared";
 import { daysLeftLabel } from "../study/shared";
 import { CalendarCard } from "./calendar-card";
+import { VersantCard } from "./versant-card";
 import { CardError, HomeCard, Loading } from "./home-card";
 
 export function HomeApp() {
   const today = useToday();
   const study = useStudy();
   const money = useMoney();
-  const ielts = useIelts();
   const { sb } = study;
   const [records, setRecords] = useState<AttendanceRecord[] | null>(null);
   const [recordsError, setRecordsError] = useState<string | null>(null);
@@ -109,10 +106,6 @@ export function HomeApp() {
       await loadTasks();
     }
   };
-
-  // ---- IELTS ----
-  const latest = ielts.data ? latestBySkill(ielts.data.records) : {};
-  const overall = overallBand(Object.fromEntries(SKILLS.map((s) => [s, latest[s]?.band ?? null])));
 
   return (
     <>
@@ -294,29 +287,8 @@ export function HomeApp() {
           )}
         </HomeCard>
 
-        {/* 6. IELTS */}
-        <HomeCard title="IELTS" href="/ielts">
-          <CardError error={ielts.error} />
-          {!ielts.data ? (
-            !ielts.error && <Loading />
-          ) : (
-            <div className="text-sm">
-              <p className="flex items-baseline gap-2">
-                <span className="text-muted">オーバーオールの目安</span>
-                <span className="text-2xl font-bold">{formatBand(overall)}</span>
-                <span className="text-xs text-muted">目標 {formatBand(ielts.data.targets.overall)}</span>
-              </p>
-              <dl className="mt-2 grid grid-cols-4 gap-1 text-center">
-                {SKILLS.map((s) => (
-                  <div key={s} className="rounded-lg bg-background py-1.5">
-                    <dt className="text-[11px] text-muted">{SKILL_LABEL[s]}</dt>
-                    <dd className="font-semibold">{formatBand(latest[s]?.band)}</dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
-          )}
-        </HomeCard>
+        {/* 6. Versant（IELTSから変更） */}
+        <VersantCard today={today} />
       </div>
     </>
   );
